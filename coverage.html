@@ -1,0 +1,743 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>ctrl: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/JMURv/service-discovery/internal/ctrl/ctrl.go (88.6%)</option>
+				
+				<option value="file1">github.com/JMURv/service-discovery/internal/hdl/grpc/grpc.go (89.1%)</option>
+				
+				<option value="file2">github.com/JMURv/service-discovery/internal/hdl/http/http.go (99.0%)</option>
+				
+				<option value="file3">github.com/JMURv/service-discovery/internal/repo/memory/memory.go (86.3%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package ctrl
+
+import (
+        "context"
+        "errors"
+        "github.com/JMURv/service-discovery/internal/repo"
+        md "github.com/JMURv/service-discovery/pkg/model"
+        "go.uber.org/zap"
+        "io"
+)
+
+type ServiceDiscoveryRepo interface {
+        io.Closer
+        ListNames(ctx context.Context) ([]string, error)
+        ListAddrsByName(ctx context.Context, name string) ([]string, error)
+        ListServices(ctx context.Context) ([]md.Service, error)
+        FindServiceByName(ctx context.Context, name string) (string, error)
+        Register(ctx context.Context, name, addr string, svcType md.SvcType) error
+        Deregister(ctx context.Context, name, addr string) error
+        DeactivateSvc(_ context.Context, name, addr string) error
+        ActivateSvc(ctx context.Context, name, addr string) error
+}
+
+type Controller struct {
+        repo        ServiceDiscoveryRepo
+        newAddrChan chan md.Service
+}
+
+func New(repo ServiceDiscoveryRepo, newAddrChan chan md.Service) *Controller <span class="cov8" title="1">{
+        return &amp;Controller{
+                repo:        repo,
+                newAddrChan: newAddrChan,
+        }
+}</span>
+
+func (c *Controller) ListNames(ctx context.Context) ([]string, error) <span class="cov0" title="0">{
+        names, err := c.repo.ListNames(ctx)
+        if err != nil </span><span class="cov0" title="0">{
+                zap.L().Error("Error finding svcs", zap.Error(err))
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">return names, nil</span>
+}
+
+func (c *Controller) ListAddrsByName(ctx context.Context, name string) ([]string, error) <span class="cov8" title="1">{
+        svcs, err := c.repo.ListAddrsByName(ctx, name)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                zap.L().Debug("Error svc not registered")
+                return []string{}, ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Error(
+                        "Error finding list of addrs",
+                        zap.Error(err), zap.String("name", name),
+                )
+                return []string{}, err
+        }</span>
+
+        <span class="cov8" title="1">return svcs, nil</span>
+}
+
+func (c *Controller) ListServices(ctx context.Context) ([]md.Service, error) <span class="cov8" title="1">{
+        svcs, err := c.repo.ListServices(ctx)
+        if err != nil </span><span class="cov8" title="1">{
+                zap.L().Error("Error finding svcs", zap.Error(err))
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">return svcs, nil</span>
+}
+
+func (c *Controller) FindServiceByName(ctx context.Context, name string) (string, error) <span class="cov8" title="1">{
+        addr, err := c.repo.FindServiceByName(ctx, name)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "Error svc not registered",
+                        zap.String("name", name),
+                )
+                return "", ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Error(
+                        "Error finding svc",
+                        zap.String("name", name), zap.Error(err),
+                )
+                return "", err
+        }</span>
+
+        <span class="cov8" title="1">return addr, nil</span>
+}
+
+func (c *Controller) Register(ctx context.Context, name, addr string, svcType md.SvcType) error <span class="cov8" title="1">{
+        if err := c.repo.Register(ctx, name, addr, svcType); err != nil &amp;&amp; errors.Is(err, repo.ErrAlreadyExists) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "Error svc already registered",
+                        zap.String("name", name), zap.String("address", addr),
+                )
+                return ErrAlreadyExists
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Error(
+                        "Error registering svc",
+                        zap.String("name", name), zap.String("address", addr), zap.Error(err),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">c.newAddrChan &lt;- md.Service{Name: name, Address: addr, SvcType: svcType}
+        zap.L().Debug(
+                "Registered svc",
+                zap.String("name", name), zap.String("address", addr),
+        )
+        return nil</span>
+}
+
+func (c *Controller) Deregister(ctx context.Context, name, addr string) error <span class="cov8" title="1">{
+        err := c.repo.Deregister(ctx, name, addr)
+        if err != nil &amp;&amp; errors.Is(err, repo.ErrNotFound) </span><span class="cov8" title="1">{
+                zap.L().Debug(
+                        "Error svc not registered",
+                        zap.String("name", name), zap.String("address", addr),
+                )
+                return ErrNotFound
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                zap.L().Error(
+                        "Error deregistering svc",
+                        zap.String("name", name), zap.String("address", addr), zap.Error(err),
+                )
+                return err
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package grpc
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        pb "github.com/JMURv/service-discovery/api/pb"
+        "github.com/JMURv/service-discovery/internal/ctrl"
+        md "github.com/JMURv/service-discovery/pkg/model"
+        "github.com/JMURv/service-discovery/pkg/model/mapper"
+        "go.uber.org/zap"
+        "google.golang.org/grpc"
+        "google.golang.org/grpc/codes"
+        "google.golang.org/grpc/reflection"
+        "google.golang.org/grpc/status"
+        "net"
+)
+
+type Ctrl interface {
+        ListNames(ctx context.Context) ([]string, error)
+        ListAddrsByName(ctx context.Context, name string) ([]string, error)
+        ListServices(ctx context.Context) ([]md.Service, error)
+        FindServiceByName(ctx context.Context, name string) (string, error)
+        Register(ctx context.Context, name, addr string, svcType md.SvcType) error
+        Deregister(ctx context.Context, name, addr string) error
+}
+
+type Handler struct {
+        pb.ServiceDiscoveryServer
+        srv  *grpc.Server
+        ctrl Ctrl
+}
+
+func New(ctrl Ctrl) *Handler <span class="cov8" title="1">{
+        srv := grpc.NewServer()
+        reflection.Register(srv)
+        return &amp;Handler{
+                ctrl: ctrl,
+                srv:  srv,
+        }
+}</span>
+
+func (h *Handler) Start(port int) <span class="cov8" title="1">{
+        pb.RegisterServiceDiscoveryServer(h.srv, h)
+        lis, err := net.Listen("tcp", fmt.Sprintf(":%v", port))
+        if err != nil </span><span class="cov0" title="0">{
+                zap.L().Fatal("failed to listen", zap.Error(err))
+        }</span>
+
+        <span class="cov8" title="1">if err = h.srv.Serve(lis); err != nil &amp;&amp; !errors.Is(err, grpc.ErrServerStopped) </span><span class="cov0" title="0">{
+                zap.L().Fatal("failed to serve", zap.Error(err))
+        }</span>
+}
+
+func (h *Handler) Close() error <span class="cov8" title="1">{
+        h.srv.GracefulStop()
+        return nil
+}</span>
+
+func (h *Handler) ListNames(ctx context.Context, _ *pb.Empty) (*pb.ListNamesMsg, error) <span class="cov0" title="0">{
+        res, err := h.ctrl.ListNames(ctx)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, status.Errorf(codes.Internal, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov0" title="0">return &amp;pb.ListNamesMsg{
+                Name: res,
+        }, nil</span>
+}
+
+func (h *Handler) ListAddrsByName(ctx context.Context, req *pb.ServiceNameMsg) (*pb.ListAddrsMsg, error) <span class="cov8" title="1">{
+        if req == nil || req.Name == "" </span><span class="cov8" title="1">{
+                zap.L().Error("failed to decode request")
+                return nil, status.Errorf(codes.InvalidArgument, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.ListAddrsByName(ctx, req.Name)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                return nil, status.Errorf(codes.NotFound, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                return nil, status.Errorf(codes.Internal, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.ListAddrsMsg{
+                Address: res,
+        }, nil</span>
+}
+
+func (h *Handler) ListServices(ctx context.Context, _ *pb.Empty) (*pb.ListServiceMsg, error) <span class="cov8" title="1">{
+        res, err := h.ctrl.ListServices(ctx)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, status.Errorf(codes.Internal, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.ListServiceMsg{
+                Service: mapper.ListSvcToProto(res),
+        }, nil</span>
+}
+
+func (h *Handler) Register(ctx context.Context, req *pb.RegisterMsg) (*pb.Empty, error) <span class="cov8" title="1">{
+        if req == nil || req.Name == "" || req.Address == "" || req.Type == "" </span><span class="cov8" title="1">{
+                zap.L().Error("failed to decode request")
+                return nil, status.Errorf(codes.InvalidArgument, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">err := h.ctrl.Register(ctx, req.Name, req.Address, md.SvcType(req.Type))
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrAlreadyExists) </span><span class="cov8" title="1">{
+                return nil, status.Errorf(codes.AlreadyExists, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                return nil, status.Errorf(codes.Internal, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.Empty{}, nil</span>
+}
+
+func (h *Handler) Deregister(ctx context.Context, req *pb.NameAndAddressMsg) (*pb.Empty, error) <span class="cov8" title="1">{
+        if req == nil || req.Name == "" || req.Address == "" </span><span class="cov8" title="1">{
+                zap.L().Error("failed to decode request")
+                return nil, status.Errorf(codes.InvalidArgument, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">err := h.ctrl.Deregister(ctx, req.Name, req.Address)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                return nil, status.Errorf(codes.NotFound, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                return nil, status.Errorf(codes.Internal, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.Empty{}, nil</span>
+}
+
+func (h *Handler) FindServiceByName(ctx context.Context, req *pb.ServiceNameMsg) (*pb.ServiceAddressMsg, error) <span class="cov8" title="1">{
+        if req == nil || req.Name == "" </span><span class="cov8" title="1">{
+                zap.L().Error("failed to decode request")
+                return nil, status.Errorf(codes.InvalidArgument, ctrl.ErrDecodeRequest.Error())
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.FindServiceByName(ctx, req.Name)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                return nil, status.Errorf(codes.NotFound, err.Error())
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                return nil, status.Errorf(codes.Internal, ctrl.ErrInternalError.Error())
+        }</span>
+
+        <span class="cov8" title="1">return &amp;pb.ServiceAddressMsg{
+                Address: res,
+        }, nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package http
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        "github.com/JMURv/service-discovery/internal/ctrl"
+        "github.com/JMURv/service-discovery/internal/hdl/grpc"
+        "github.com/JMURv/service-discovery/internal/validation"
+        md "github.com/JMURv/service-discovery/pkg/model"
+        utils "github.com/JMURv/service-discovery/pkg/utils/http"
+        "github.com/goccy/go-json"
+        "github.com/gorilla/mux"
+        "go.uber.org/zap"
+        "net/http"
+        "time"
+)
+
+type Handler struct {
+        srv  *http.Server
+        ctrl grpc.Ctrl
+}
+
+func New(ctrl grpc.Ctrl) *Handler <span class="cov8" title="1">{
+        return &amp;Handler{
+                ctrl: ctrl,
+        }
+}</span>
+
+func (h *Handler) Start(port int) <span class="cov8" title="1">{
+        r := mux.NewRouter()
+        r.HandleFunc("/health-check", h.healthCheck).Methods(http.MethodGet)
+        r.HandleFunc("/register", h.register).Methods(http.MethodPost)
+        r.HandleFunc("/deregister", h.deregister).Methods(http.MethodPost)
+        r.HandleFunc("/find", h.find).Methods(http.MethodPost)
+
+        r.HandleFunc("/list-svcs", h.listSvcs).Methods(http.MethodGet)
+        r.HandleFunc("/list-addrs", h.ListAddrsByName).Methods(http.MethodPost)
+
+        h.srv = &amp;http.Server{
+                Handler:      r,
+                Addr:         fmt.Sprintf(":%v", port),
+                WriteTimeout: 15 * time.Second,
+                ReadTimeout:  15 * time.Second,
+                IdleTimeout:  60 * time.Second,
+        }
+
+        err := h.srv.ListenAndServe()
+        if err != nil &amp;&amp; err != http.ErrServerClosed </span><span class="cov8" title="1">{
+                zap.L().Debug("Server error", zap.Error(err))
+        }</span>
+}
+
+func (h *Handler) Close() error <span class="cov8" title="1">{
+        if err := h.srv.Shutdown(context.Background()); err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (h *Handler) healthCheck(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        utils.SuccessResponse(w, http.StatusOK, "OK")
+}</span>
+
+func (h *Handler) listSvcs(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        svcs, err := h.ctrl.ListServices(r.Context())
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrAlreadyExists) </span><span class="cov8" title="1">{
+                utils.ErrResponse(w, http.StatusConflict, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                utils.ErrResponse(w, http.StatusInternalServerError, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, http.StatusOK, svcs)</span>
+}
+
+func (h *Handler) ListAddrsByName(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        req := &amp;md.Service{}
+        if err := json.NewDecoder(r.Body).Decode(req); err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug("failed to decode request", zap.Error(err))
+                utils.ErrResponse(w, http.StatusBadRequest, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">if req.Name == "" </span><span class="cov8" title="1">{
+                zap.L().Debug("failed to decode request", zap.Error(validation.ErrMissingName))
+                utils.ErrResponse(w, http.StatusBadRequest, validation.ErrMissingName)
+                return
+        }</span>
+
+        <span class="cov8" title="1">svcs, err := h.ctrl.ListAddrsByName(r.Context(), req.Name)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrAlreadyExists) </span><span class="cov8" title="1">{
+                utils.ErrResponse(w, http.StatusConflict, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                utils.ErrResponse(w, http.StatusInternalServerError, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, http.StatusOK, svcs)</span>
+}
+
+func (h *Handler) register(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        req := &amp;md.Service{}
+        if err := json.NewDecoder(r.Body).Decode(req); err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug("failed to decode request", zap.Error(err))
+                utils.ErrResponse(w, http.StatusBadRequest, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">if req.Name == "" </span><span class="cov8" title="1">{
+                zap.L().Debug("failed to decode request", zap.Error(validation.ErrMissingName))
+                utils.ErrResponse(w, http.StatusBadRequest, validation.ErrMissingName)
+                return
+        }</span> else<span class="cov8" title="1"> if req.Address == "" </span><span class="cov8" title="1">{
+                zap.L().Debug("failed to decode request", zap.Error(validation.ErrMissingAddress))
+                utils.ErrResponse(w, http.StatusBadRequest, validation.ErrMissingAddress)
+                return
+        }</span>
+
+        <span class="cov8" title="1">err := h.ctrl.Register(r.Context(), req.Name, req.Address, req.SvcType)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrAlreadyExists) </span><span class="cov8" title="1">{
+                utils.ErrResponse(w, http.StatusConflict, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                utils.ErrResponse(w, http.StatusInternalServerError, ctrl.ErrInternalError)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, http.StatusCreated, "OK")</span>
+}
+
+func (h *Handler) deregister(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        req := &amp;md.Service{}
+        if err := json.NewDecoder(r.Body).Decode(req); err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug("failed to decode request", zap.Error(err))
+                utils.ErrResponse(w, http.StatusBadRequest, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">if req.Name == "" </span><span class="cov8" title="1">{
+                zap.L().Debug("failed to decode request", zap.Error(validation.ErrMissingName))
+                utils.ErrResponse(w, http.StatusBadRequest, validation.ErrMissingName)
+                return
+        }</span> else<span class="cov8" title="1"> if req.Address == "" </span><span class="cov8" title="1">{
+                zap.L().Debug("failed to decode request", zap.Error(validation.ErrMissingAddress))
+                utils.ErrResponse(w, http.StatusBadRequest, validation.ErrMissingAddress)
+                return
+        }</span>
+
+        <span class="cov8" title="1">err := h.ctrl.Deregister(r.Context(), req.Name, req.Address)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                utils.ErrResponse(w, http.StatusNotFound, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                utils.ErrResponse(w, http.StatusInternalServerError, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, http.StatusOK, "OK")</span>
+}
+
+func (h *Handler) find(w http.ResponseWriter, r *http.Request) <span class="cov8" title="1">{
+        req := &amp;md.Service{}
+        if err := json.NewDecoder(r.Body).Decode(req); err != nil </span><span class="cov8" title="1">{
+                zap.L().Debug("failed to decode request", zap.Error(err))
+                utils.ErrResponse(w, http.StatusBadRequest, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">if req.Name == "" </span><span class="cov8" title="1">{
+                zap.L().Debug("failed to decode request", zap.Error(validation.ErrMissingName))
+                utils.ErrResponse(w, http.StatusBadRequest, validation.ErrMissingName)
+                return
+        }</span>
+
+        <span class="cov8" title="1">res, err := h.ctrl.FindServiceByName(r.Context(), req.Name)
+        if err != nil &amp;&amp; errors.Is(err, ctrl.ErrNotFound) </span><span class="cov8" title="1">{
+                utils.ErrResponse(w, http.StatusNotFound, err)
+                return
+        }</span> else<span class="cov8" title="1"> if err != nil </span><span class="cov8" title="1">{
+                utils.ErrResponse(w, http.StatusInternalServerError, err)
+                return
+        }</span>
+
+        <span class="cov8" title="1">utils.SuccessResponse(w, http.StatusOK, res)</span>
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package memory
+
+import (
+        "context"
+        "github.com/JMURv/service-discovery/internal/repo"
+        md "github.com/JMURv/service-discovery/pkg/model"
+        "sync"
+)
+
+type Repository struct {
+        sync.RWMutex
+        services []md.Service
+        rrIndex  map[string]int
+}
+
+func New() *Repository <span class="cov8" title="1">{
+        return &amp;Repository{
+                services: make([]md.Service, 0, 10),
+                rrIndex:  make(map[string]int),
+        }
+}</span>
+
+func (r *Repository) Close() error <span class="cov8" title="1">{
+        r.Lock()
+        defer r.Unlock()
+
+        r.services = nil
+        r.rrIndex = nil
+        return nil
+}</span>
+
+func (r *Repository) ListNames(_ context.Context) ([]string, error) <span class="cov0" title="0">{
+        r.RLock()
+        defer r.RUnlock()
+
+        names := make([]string, 0, len(r.services))
+        for _, svc := range r.services </span><span class="cov0" title="0">{
+                if svc.IsActive </span><span class="cov0" title="0">{
+                        names = append(names, svc.Name)
+                }</span>
+        }
+
+        <span class="cov0" title="0">if len(names) == 0 </span><span class="cov0" title="0">{
+                return []string{}, repo.ErrNotFound
+        }</span>
+
+        <span class="cov0" title="0">return names, nil</span>
+}
+
+func (r *Repository) ListAddrsByName(_ context.Context, name string) ([]string, error) <span class="cov8" title="1">{
+        r.RLock()
+        defer r.RUnlock()
+
+        var addrs []string
+        for _, svc := range r.services </span><span class="cov8" title="1">{
+                if svc.Name == name &amp;&amp; svc.IsActive </span><span class="cov8" title="1">{
+                        addrs = append(addrs, svc.Address)
+                }</span>
+        }
+
+        <span class="cov8" title="1">if len(addrs) == 0 </span><span class="cov8" title="1">{
+                return []string{}, repo.ErrNotFound
+        }</span>
+
+        <span class="cov8" title="1">return addrs, nil</span>
+}
+
+func (r *Repository) ListServices(_ context.Context) ([]md.Service, error) <span class="cov8" title="1">{
+        r.RLock()
+        defer r.RUnlock()
+
+        res := make([]md.Service, 0, len(r.services))
+        for _, svc := range r.services </span><span class="cov8" title="1">{
+                res = append(res, svc)
+        }</span>
+
+        <span class="cov8" title="1">if len(res) == 0 </span><span class="cov0" title="0">{
+                return []md.Service{}, repo.ErrNotFound
+        }</span>
+
+        <span class="cov8" title="1">return res, nil</span>
+}
+
+func (r *Repository) FindServiceByName(_ context.Context, name string) (string, error) <span class="cov8" title="1">{
+        r.RLock()
+        defer r.RUnlock()
+
+        var availableServices []md.Service
+        for _, svc := range r.services </span><span class="cov8" title="1">{
+                if svc.Name == name &amp;&amp; svc.IsActive </span><span class="cov8" title="1">{
+                        availableServices = append(availableServices, svc)
+                }</span>
+        }
+
+        <span class="cov8" title="1">if len(availableServices) == 0 </span><span class="cov8" title="1">{
+                return "", repo.ErrNotFound
+        }</span>
+
+        <span class="cov8" title="1">currentIndex := r.rrIndex[name]
+        selectedSvc := availableServices[currentIndex]
+
+        r.rrIndex[name] = (currentIndex + 1) % len(availableServices)
+        return selectedSvc.Address, nil</span>
+}
+
+func (r *Repository) Register(_ context.Context, name, addr string, svcType md.SvcType) error <span class="cov8" title="1">{
+        r.Lock()
+        defer r.Unlock()
+
+        for _, registered := range r.services </span><span class="cov8" title="1">{
+                if registered.Address == addr </span><span class="cov8" title="1">{
+                        return repo.ErrAlreadyExists
+                }</span>
+        }
+
+        <span class="cov8" title="1">r.services = append(r.services, md.Service{Name: name, Address: addr, SvcType: svcType, IsActive: true})
+        return nil</span>
+}
+
+func (r *Repository) Deregister(_ context.Context, name, addr string) error <span class="cov8" title="1">{
+        r.Lock()
+        defer r.Unlock()
+
+        for i, v := range r.services </span><span class="cov8" title="1">{
+                if v.Name == name &amp;&amp; v.Address == addr </span><span class="cov8" title="1">{
+                        r.services = append(r.services[:i], r.services[i+1:]...)
+                        delete(r.rrIndex, name)
+                        return nil
+                }</span>
+        }
+
+        <span class="cov8" title="1">return repo.ErrNotFound</span>
+}
+
+func (r *Repository) DeactivateSvc(_ context.Context, name, addr string) error <span class="cov8" title="1">{
+        r.Lock()
+        defer r.Unlock()
+
+        for i, svc := range r.services </span><span class="cov8" title="1">{
+                if svc.Name == name &amp;&amp; svc.Address == addr </span><span class="cov8" title="1">{
+                        r.services[i].IsActive = false
+                        return nil
+                }</span>
+        }
+
+        <span class="cov8" title="1">return repo.ErrNotFound</span>
+}
+
+func (r *Repository) ActivateSvc(_ context.Context, name, addr string) error <span class="cov8" title="1">{
+        r.Lock()
+        defer r.Unlock()
+
+        for i, svc := range r.services </span><span class="cov8" title="1">{
+                if svc.Name == name &amp;&amp; svc.Address == addr </span><span class="cov8" title="1">{
+                        r.services[i].IsActive = true
+                        return nil
+                }</span>
+        }
+
+        <span class="cov8" title="1">return repo.ErrNotFound</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
